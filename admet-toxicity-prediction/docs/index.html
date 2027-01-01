@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which of 12 toxicity tests would this molecule trigger?</title>
+<meta name="description" content="Paste a molecule and see which of twelve laboratory toxicity assays a multi-task neural network expects it to trigger.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav>
+  <b class="brand">Tox21 <i>Alarm Predictor</i></b>
+  <div class="links">
+    <a href="#try">Try it</a>
+    <a href="#how">How it works</a>
+    <a href="#compare">Results</a>
+    <a href="#limits">Limits</a>
+    <a href="https://github.com/ahmadiamine/admet-toxicity-prediction">Code</a>
+  </div>
+</nav>
+
+<section class="hero">
+  <div class="wrap">
+    <h1>Which of 12 toxicity tests would this molecule <em>trigger</em>?</h1>
+    <p class="hero__lede">
+      Human cells carry built-in alarms. Some detect a molecule impersonating a
+      hormone; others fire when the cell is being damaged. The Tox21 programme
+      measured twelve of them across thousands of compounds. This predicts all
+      twelve at once, from structure alone.
+    </p>
+  </div>
+</section>
+
+<main class="wrap">
+
+  <section class="lab" id="try">
+
+    <div class="card">
+      <label class="field">
+        <span class="field__label">Molecule, as SMILES</span>
+        <textarea id="smiles" spellcheck="false" rows="2"
+                  placeholder="O=[N+]([O-])c1ccccc1">O=[N+]([O-])c1ccccc1</textarea>
+      </label>
+
+      <div class="chips" id="examples">
+        <button type="button" data-smiles="O=[N+]([O-])c1ccccc1">Nitrobenzene</button>
+        <button type="button" data-smiles="Cn1c(=O)c2c(ncn2C)n(C)c1=O">Caffeine</button>
+        <button type="button" data-smiles="CCO">Ethanol</button>
+        <button type="button" data-smiles="CC(=O)Oc1ccccc1C(=O)O">Aspirin</button>
+        <button type="button" data-smiles="Oc1ccc(cc1)C(C)(C)c1ccc(O)cc1">Bisphenol A</button>
+        <button type="button" data-smiles="O=C(O)c1ccccc1Oc1ccc(Cl)cc1Cl">Diclofenac-like</button>
+        <button type="button" data-smiles="Clc1ccc(cc1)C(c1ccc(Cl)cc1)C(Cl)(Cl)Cl">DDT</button>
+      </div>
+
+      <p class="alert" id="alert" role="status" hidden></p>
+
+      <figure class="structure">
+        <div id="drawing" aria-live="polite"><p class="loading">Loading the chemistry engine&hellip;</p></div>
+        <figcaption id="caption"></figcaption>
+      </figure>
+    </div>
+
+    <div class="card">
+      <div class="card__head">
+        <div>
+          <h2 class="card__title">Twelve alarms</h2>
+          <p class="card__sub">Each number is the predicted chance that assay
+            fires, from <b>0.00</b> (will not) to <b>1.00</b> (certain).</p>
+        </div>
+      </div>
+
+      <div class="scale">
+        <span class="scale__key scale__key--low">under 0.30 &mdash; unlikely</span>
+        <span class="scale__key scale__key--mid">0.30 to 0.60 &mdash; possible</span>
+        <span class="scale__key scale__key--high">over 0.60 &mdash; likely</span>
+      </div>
+
+      <div class="alarms__head">
+        <span>alarm</span><span>how likely</span><span>score</span>
+      </div>
+      <div id="alarms" class="alarms"></div>
+      <p class="card__note">
+        These are predictions, not measurements. A high bar means the molecule
+        resembles compounds that triggered that assay &mdash; a reason to run the
+        test, not a result.
+      </p>
+    </div>
+
+  </section>
+
+  <div class="prose">
+    <section id="how">
+    <h2>How it works</h2>
+    <ol class="steps">
+      <li>
+        <h3>Chop the molecule into pieces</h3>
+        <p>Every atom, together with whatever sits within two bonds of it,
+           switches on one of 2,048 slots. The molecule becomes a long row of
+           yes/no answers &mdash; computed here, in your browser.</p>
+      </li>
+      <li>
+        <h3>Push it through one shared network</h3>
+        <p>2,048 slots feed into 256 units, then 128, then twelve outputs. The
+           middle is shared: chemistry learned for one alarm is available to all
+           of them.</p>
+      </li>
+      <li>
+        <h3>Train on measurements with holes in them</h3>
+        <p>17% of the laboratory results are missing &mdash; not negative, never
+           measured. Those cells are skipped during grading instead of being
+           filled with zeros, so a molecule with nine of twelve results still
+           teaches the network.</p>
+      </li>
+      <li>
+        <h3>Test on chemistry it has never seen</h3>
+        <p>Molecules are grouped by their core ring system and whole groups are
+           held out. No skeleton appears in both training and test.</p>
+      </li>
+    </ol>
+    </section>
+
+    <section id="compare">
+    <h2>Does the network actually help?</h2>
+    <p>
+      Four models, same data, same splits. The number is the average score across
+      the twelve alarms, on molecules whose chemical family the models never saw.
+    </p>
+
+    <div id="results"></div>
+
+    <p id="verdict" class="verdict"></p>
+    </section>
+
+    <section id="limits">
+    <h2>What this cannot do</h2>
+    <ul class="caveats">
+      <li><strong>Twelve alarms is not all of toxicity.</strong> Liver damage,
+          heart rhythm, kidney damage and allergic reactions are not in this
+          panel at all &mdash; and liver damage is the most common reason drugs
+          are withdrawn. A molecule scoring low on all twelve is not "safe"; it
+          means none of these twelve fired.</li>
+      <li><strong>These alarms fired in a dish.</strong> Cultured cells have no
+          liver to clear a poison, no immune system and no bloodstream. Some
+          molecules only become dangerous after the body transforms them, and a
+          dish cannot see that.</li>
+      <li><strong>The threshold was a human decision.</strong> Somebody chose how
+          much signal counts as "fired". Move that line and some molecules flip
+          label.</li>
+      <li><strong>The site runs the second-best model.</strong> A random forest
+          scores higher, but twelve forests of five hundred trees cannot run in a
+          web page. The network is 559,000 numbers and runs instantly.</li>
+      <li><strong>Positive rates differ between the piles.</strong> Scaffold
+          splitting leaves the rarer chemistry in the test set, and that
+          chemistry is more often toxic, which makes the test harder than the
+          training data suggests.</li>
+    </ul>
+    </section>
+  </div>
+
+</main>
+
+<footer class="foot wrap">
+  <p>Built by <a href="https://www.linkedin.com/in/mohamed-amine-ahmadi-29288b2b0/">Amine Ahmadi</a>
+     &mdash; <a href="https://github.com/ahmadiamine/admet-toxicity-prediction">source and data on GitHub</a></p>
+  <p>Data from the Tox21 screening programme (NIH, EPA, FDA). Chemistry by RDKit
+     compiled to WebAssembly. The fingerprint, the network and the drawing all
+     run in your browser &mdash; nothing you type is sent anywhere.</p>
+</footer>
+
+<script src="model_meta.js"></script>
+<script src="predict.js"></script>
+<script src="vendor/RDKit_minimal.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
